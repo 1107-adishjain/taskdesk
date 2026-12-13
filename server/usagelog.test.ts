@@ -1,5 +1,6 @@
-// The usage ledger: one row per API response (the biggest output of a message id wins), the list-price cost, the
-// summary per person, kind and category, and the classifier's answer.
+// The usage ledger: one row per API response (the biggest output of a message id wins while the row waits; a later
+// part with the same usage adds no row), the list-price cost, the summary per person, kind and category, and the
+// classifier's answer.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -70,6 +71,30 @@ test('reading Usage mid-response still counts the message once', () => {
   assert.deepEqual(outputs(), [50]);
   u.flushUsage();
   assert.deepEqual(outputs(), [50]);
+});
+
+// Claude Code sends one message per content block of a response, each with the same usage (the response's whole input
+// and cache), and the next block can come minutes later (a long tool input): after 20 s of quiet the row is written,
+// and a later block of the same response must not start a second one.
+test('a part of a response that comes after its row was written is the same call: no second row', (t) => {
+  const start = Date.parse('2026-03-10T09:00:00Z');
+  t.mock.timers.enable({ apis: ['Date'], now: start });
+  const ctx = { task: 'late-part', kind: 'task' } as const;
+  const rows = () => u.loadRows(start - 60_000).filter((r) => r.task === ctx.task).map((r) => r.o);
+  const lines = () => fs.readFileSync(path.join(dir, 'usage', `${new Date(start).toISOString().slice(0, 10)}.jsonl`), 'utf8').split('\n').filter((l) => l.includes(ctx.task)).length;
+  u.observeUsage(ctx, msg('msg_late', 300));
+  t.mock.timers.tick(35_000);
+  u.flushUsage(false);
+  assert.equal(lines(), 1, 'written after 20 s of quiet');
+  u.observeUsage(ctx, msg('msg_late', 300));
+  t.mock.timers.tick(30_000);
+  u.flushUsage(false);
+  t.mock.timers.tick(10 * 60_000);
+  u.observeUsage(ctx, msg('msg_late', 300));
+  u.flushUsage();
+  assert.equal(lines(), 1);
+  assert.deepEqual(rows(), [300]);
+  assert.equal(u.summarize(u.loadRows(start - 60_000).filter((r) => r.task === ctx.task), { from: start - 60_000, to: Date.now() }).total.calls, 1);
 });
 
 test('list-price cost: Opus 5.5 cache read + write + output; a model no list names costs nothing', () => {
