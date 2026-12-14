@@ -148,7 +148,7 @@ import { BrowserNotify, WebPushRow, LinkWhere, NameField, ProfilePictureField, S
 import { appendStream, clearStream } from "./streamstore.ts";
 import { watchDictationEdits } from "./dictlearn.ts";
 import { history as undoHistory, isMuted, quote, record, recordCant, undoLast } from "./undo.ts";
-import { SideHide } from "./SideHide.tsx";
+import { SideHiddenRows, SideHide } from "./SideHide.tsx";
 import { readHidden, setHidden, SIDE_HIDDEN_KEY, SIDE_ROW_NAME, SIDE_ROWS, type SideRow } from "./sidehide.ts";
 import { canResume, KeptUnsent, patches, TaskActions, useOptimisticEvents, useOptimisticTasks } from "./optimistic.ts";
 import { doneInInbox, stepFromLeft, upNext } from "./inbox.ts";
@@ -6167,6 +6167,11 @@ export function App() {
               </SetRow>
               {featureSwitch("developer")}
             </SetGroup>
+            <SetGroup title={tr("Sidebar")} note={tr("These switches control which rows can appear in the sidebar on this device.")}>
+              {SIDE_ROWS.map((row) => (
+                <SetSwitch key={row} label={SIDE_ROW_NAME[row]} on={sideShown(row)} onChange={(on) => hideSideRow(row, !on)} />
+              ))}
+            </SetGroup>
             {server && (
             <SetGroup title={tr("Links")}>
                 <SetRow label={tr("Open links in")} tip={tr("Where a link on a card or in a message opens; ⌥-click asks again")}>
@@ -7374,7 +7379,8 @@ export function App() {
             </button>
           );
         })()}
-        {/* Only the account row stays. In developer mode the machine list (one short line per machine) shows while the
+        {!phone && <SideHiddenRows rows={sideHidden} onShow={(row) => hideSideRow(row, false)} />}
+        {/* In developer mode the machine list (one short line per machine) shows while the
             pointer is on it or it has focus; a red notice shows for everyone when something is near its limit (`sysProblem`). */}
         <div className="side-bottom">
         {connected && sys && devOn && !sysProblem(sys) && (
