@@ -659,7 +659,7 @@ test('a thread write refused for its draft changes nothing (the person pressed S
   const { id } = inbox.upsertThread(null, { source: src.id, ext: 'r1', summary: 'Asks for a call', messages: [{ id: 'r1a', from: 'Bob', at: 1000, text: 'Call Friday?' }] });
   inbox.updateThread(null, id, { draft: 'Friday works' }, 'person');
   inbox.requestSend(null, id);
-  await new Promise((r) => setTimeout(r, 5)); // the person's draft is older than the agent's writes below
+  inbox.findThread(null, id)!.draft!.at -= 1000; // the person's draft is older than the sync below, without a fixed wait
   const before = structuredClone(inbox.findThread(null, id)!);
 
   // The agent sorts it and drafts at once: refused, so the summary and state stay as they were.
