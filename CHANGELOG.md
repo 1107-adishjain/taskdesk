@@ -16,6 +16,7 @@ What changed for the person who uses Taskdesk. Versions follow [semantic version
 - iPhone: Settings › Profile shows your name in its field also when the page opens before the app has heard back from the server.
 - Shared servers: mail servers and a custom speech address are also refused when an internal address is written in an older IPv6 form (IPv4-compatible, IPv4-translated, NAT64, 6to4, Teredo), and the IPv4 ranges 192.0.0.0/24 and 198.18.0.0/15 count as internal too. Reported by @Devil1716.
 - Security: the Inbox reads an HTML mail in time in step with its size, so a crafted mail can no longer keep the service busy while it syncs. A hidden tracking image no longer hides the text up to the next italic word. Reported by @digvijay2003.
+- Passwords: an item saved through the Passwords API can no longer take the name of a connector's sign-in, of Taskdesk's own services or of the kit's own keys, the same names `taskdesk secret set` refuses. Reported by Ahnaf Samin (github.com/saminista7).
 
 ## 0.4.1 (2026-12-12)
 
