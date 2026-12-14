@@ -79,6 +79,7 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_TASK = "taskId"
         const val EXTRA_OPEN = "open"
         const val EXTRA_GRANT = "grant"
+        const val EXTRA_CLIP = "clip"
         /** The saved server a notification came from (docs/multi-server-push.md): the app switches to it first. */
         const val EXTRA_SID = "sid"
         /** A notification button of a server the app must switch to first (NotificationActions' action name). */
@@ -771,6 +772,8 @@ class MainActivity : ComponentActivity() {
             }
             // A to-do reminder (push.ts `notifyTodo`, `open: todos`): the to-do list (Issues on a server that has them).
             "todos" -> store.openTodos()
+            // An agent's text for the clipboard (push.ts `notifyClipboard`): Copy, or a tap on the notification.
+            "clipboard" -> intent.getStringExtra(EXTRA_CLIP)?.let { store.copyClip(it) }
             // Settings › Connectors (with Connect a service), e.g. for screenshots: `am start … --es open connectors`.
             "connectors" -> { store.setTab(Store.Tab.SETTINGS); subpage.value = "connectors" }
             // Settings › Environments (the map; for screenshots too). The old pages Network, Updates and system and the

@@ -103,6 +103,8 @@ import { CHANNEL_CHOICES, channelName, failureState, kindLabel, nightlyLine, REP
 import { behindNotice, UPDATE_COMMAND } from "./behind.ts";
 import { autoHideMs, ended, serverBefore, serverFeed, type ServerBefore, type UpdateFeed } from "./updateprogress.ts";
 import { Toast, type ToastState } from "./Toast.tsx";
+import { ClipToast } from "./ClipToast.tsx";
+import { CLIP_EVENT } from "./clipboard.ts";
 import { UpdatePanel } from "./UpdateProgress.tsx";
 import { AppsBox, appsToShow } from "./AppsBox.tsx";
 import { FEATURES, featureOfSection, featureOn, passwordsEntry, type Feature, type FeatureSettings } from "./features.ts";
@@ -842,6 +844,7 @@ export function App() {
   // newly lands in Needs you.
   const [bringToFront, setBringToFront] = useState(false);
   const [voiceOn, setVoiceOn] = useState(true);
+  const [clipboardOn, setClipboardOn] = useState(true);
   const [showBots, setShowBots] = useState(true);
   // Sidebar rows hidden on this device (web/sidehide.ts): the eye button on a row's hover, ⌘K "Sidebar: hide …".
   const [sideHidden, setSideHidden] = useState<SideRow[]>(() => readHidden(store.get(SIDE_HIDDEN_KEY)));
@@ -943,6 +946,7 @@ export function App() {
         setFullContext(s.fullContext === true);
         setBringToFront(s.bringToFront === true);
         setVoiceOn(s.voice !== false);
+        setClipboardOn(s.clipboard !== false);
         setShowBots(s.bots !== false);
         // The UI language is the person's own (server); localStorage only makes the first paint right.
         if (s.language) setLang(langOf(s.language));
@@ -1948,6 +1952,21 @@ export function App() {
       });
   }, [voiceOn, flash]);
 
+  // "Agents may use the clipboard" (clipboard_set, server/clipboard.ts): each person's own, on all their devices.
+  const toggleClipboard = useCallback(() => {
+    const on = !clipboardOn;
+    record(tr(on ? "{name} on" : "{name} off", { name: tr("Agents may use the clipboard") }), () => togglesRef.current.toggleClipboard());
+    const say: typeof flash = isMuted() ? () => {} : flash;
+    setClipboardOn(on);
+    api
+      .setClipboard(on)
+      .then(() => say(on ? tr("Agents may put text into your clipboard.") : tr("Agents no longer put text into your clipboard.")))
+      .catch((e) => {
+        setClipboardOn(!on);
+        flash((e as Error).message);
+      });
+  }, [clipboardOn, flash]);
+
   // "Show Bots": each person's own; the caps are read again so the Bots UI comes or goes at once.
   const toggleShowBots = useCallback(() => {
     const on = !showBots;
@@ -1981,7 +2000,7 @@ export function App() {
   hideSideRowRef.current = hideSideRow;
   const sideShown = (row: SideRow) => !sideHidden.includes(row);
 
-  togglesRef.current = { toggleAwake, toggleOnlyMine, toggleAutoNext, toggleKeyHints, toggleSound, toggleBugOffers, toggleSameTask, toggleQuietFyi, toggleBringToFront, toggleVoice, toggleShowBots, toggleWorkingTab };
+  togglesRef.current = { toggleAwake, toggleOnlyMine, toggleAutoNext, toggleKeyHints, toggleSound, toggleBugOffers, toggleSameTask, toggleQuietFyi, toggleBringToFront, toggleVoice, toggleClipboard, toggleShowBots, toggleWorkingTab };
   const startNow = useCallback(
     (t: Task) =>
       api
@@ -2344,6 +2363,9 @@ export function App() {
         } else if (msg.type === "inbox") {
           // The Inbox changed (server/inbox.ts): the page and the sidebar's count read it again.
           window.dispatchEvent(new Event(INBOX_EVENT));
+        } else if (msg.type === "clipboard") {
+          // An agent's clipboard_set (server/clipboard.ts): ClipToast writes it (desktop app) or offers Copy (browser).
+          window.dispatchEvent(new CustomEvent(CLIP_EVENT, { detail: msg }));
         } else if (msg.type === "settings") {
           // My settings changed (server/settings.ts): read them again, so a change made elsewhere applies at once.
           window.dispatchEvent(new Event(SETTINGS_EVENT));
@@ -4851,6 +4873,13 @@ export function App() {
         run: toggleVoice,
       },
       {
+        id: "clipboard",
+        label: clipboardOn ? tr("Agents may use the clipboard: off") : tr("Agents may use the clipboard: on"),
+        group: "Taskdesk",
+        hint: tr("Agents put text into your clipboard on the device you use, for you"),
+        run: toggleClipboard,
+      },
+      {
         id: "bring-front",
         label: bringToFront ? tr("Bring to front when needed: off") : tr("Bring to front when needed: on"),
         group: "Taskdesk",
@@ -6166,6 +6195,7 @@ export function App() {
                 <Segmented as="span" label={tr("Language")} value={lang} options={[{ value: "en", label: "English" }, { value: "de", label: "Deutsch" }]} onChange={(v) => changeLanguage(v as Lang)} /> {/* i18n-ignore: each language names itself */}
               </SetRow>
               {featureSwitch("developer")}
+              <SetSwitch label={tr("Agents may use the clipboard")} tip={tr("An agent puts text you will paste (a command, a draft, an address) into the clipboard of the device you use: at once in the desktop app and the phone app, with a Copy button (⌥⇧C) in a browser; never passwords or codes; all your devices")} on={clipboardOn} onChange={toggleClipboard} />
             </SetGroup>
             <SetGroup title={tr("Sidebar")} note={tr("These switches control which rows can appear in the sidebar on this device.")}>
               {SIDE_ROWS.map((row) => (
@@ -7758,6 +7788,7 @@ export function App() {
           setPhoneChat(true);
         }}
       />
+      <ClipToast flash={flash} />
       {toast && <Toast toast={toast} onUndo={() => { setToast(null); void undo(); }} onOpen={toastOpen} onNext={toastNext} />}
       {updFeed && !updHidden && !(updateReady && updFeed.phase !== "failed") && (
         <UpdatePanel

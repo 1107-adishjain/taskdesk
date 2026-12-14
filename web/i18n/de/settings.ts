@@ -534,6 +534,8 @@ export const DE_SETTINGS: Record<string, string> = {
   "Settings full screen": "Einstellungen im Vollbild",
   "Read the task while you change a setting": "Die Aufgabe lesen, während du etwas einstellst",
   "Settings beside the chat, or full screen": "Einstellungen neben dem Chat oder im Vollbild",
+  "Copy the text an agent sent to your clipboard": "Den Text kopieren, den ein Agent in deine Zwischenablage geschickt hat",
+  "the Copy offer at the top, in a browser": "das Kopieren-Angebot oben, im Browser",
   // Settings › Sessions on a server: local speech to text (web/ServerDictation.tsx)
   "Speech to text on this server": "Spracherkennung auf diesem Server",
   "Local speech to text": "Lokale Spracherkennung",
